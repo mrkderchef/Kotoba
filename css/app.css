@@ -604,16 +604,16 @@ ruby rt { font-size: .55em; color: var(--muted); font-weight: 400; }
 .qz-top .bar { flex: 1; margin: 0; }
 .qz-left { font-weight: 700; font-size: .85rem; color: var(--muted); min-width: 2ch; text-align: right; }
 .qz-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 22px 16px; }
-.q-jp { font-size: clamp(2.6rem, 14vw, 4.2rem); line-height: 1.5; }
-.q-de { font-size: 1.6rem; font-weight: 700; }
+.q-word { display: grid; gap: 10px; width: 100%; max-width: 520px; }
+.q-jp { font-size: clamp(2.6rem, 14vw, 4.2rem); line-height: 1.5; overflow-wrap: anywhere; }
+.word-answer { text-align: left; }
+.word-answer input[data-correct="true"] { border-color: var(--ok); }
+.word-answer input[data-correct="false"] { border-color: var(--bad); }
+.word-answer-actions { justify-content: center; }
 .q-fact { font-size: 1.2rem; font-weight: 650; line-height: 1.4; max-width: 520px; }
-.q-hint { width: 100%; }
-.speak.huge { width: 84px; height: 84px; font-size: 2.2rem; margin: 6px auto; }
 .opts { display: grid; gap: 8px; width: 100%; max-width: 520px; }
 .opt { position: relative; min-height: 52px; padding: 10px 14px 10px 34px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); font-size: 1.02rem; font-weight: 600; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; }
 .opt > small:first-child { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: .72rem; color: var(--muted); font-weight: 700; }
-.opt .jp { font-size: 1.35rem; font-weight: 500; }
-.opt small.jp { font-size: .85rem; color: var(--muted); }
 .opt:disabled { cursor: default; color: var(--text); }
 .opt.right { border-color: var(--ok); background: var(--ok-soft); }
 .opt.wrong { border-color: var(--bad); background: var(--bad-soft); }

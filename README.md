@@ -15,7 +15,7 @@ Geschichten über Allgemeinwissen – Philosophie, Geschichte, Natur, Geographie
 | sitzt (≥ 3 Wochen) | nur 海 |
 
 - **52 Geschichten** in der Bibliothek (`data/stories/`, eingebunden über `data/stories.js`), ab Geschichte 5 mit echten japanischen Sätzen und kleinen Grammatik-Häppchen (は/です, の, あります, を/ます, ません, ました, か, から).
-- **Nach jeder Geschichte ein Mini-Quiz**: neue und fällige Wörter + 3 Wissensfragen. Danach sind die Wörter in der Wiederholung (Spaced Repetition), abgefragt im Satz-Kontext der Geschichte.
+- **Nach jeder Geschichte ein Mini-Quiz** mit neuen und fälligen Wörtern sowie drei Wissensfragen. Bei jeder Vokabel tippst du zur japanischen Schreibung die Lesung in Rōmaji und die deutsche Bedeutung ein. Die Lösung mit Aussprache und Beispielsatz erscheint nach dem Prüfen. Dasselbe Format gilt für die Wiederholung und Kapitelsets.
 - Wörter antippen → Details, Aussprache, alle Fundstellen. Wer beim Lesen ein „gelerntes“ Wort nachschaut, bekommt es heute nochmal in der Wiederholung.
 - **Zeichen & Wortbausteine:** In den Wortdetails siehst du jedes Schriftzeichen mit seiner Bedeutung (Kanji) bzw. seiner Rolle als Lautschrift (Kana). Bei ausgewählten Zusammensetzungen kommen Wortbausteine mit Lesung dazu, z. B. 朝 (Morgen) + ご飯 (Mahlzeit) → 朝ご飯 (Frühstück). Unregelmäßige Lesungen und nicht wörtlich übersetzbare Wörter werden erklärt. Auch in Quiz-Auflösungen, Legacy-Vokabeln und aufgedeckten Lernkarten aufklappbar; komplett offline. Zeichenbedeutungen und redaktionell geprüfte Zusammensetzungen stehen in `data/kanji-parts.js`.
 - **Wörter → Kapitelsets:** Beliebige Geschichten zu einem benannten Übungsset kombinieren (z. B. Kapitel 15, 16 und 17), speichern, bearbeiten und wiederholt üben. Alle enthaltenen Wörter kommen dran, auch ungelernte; doppelte Wörter nur einmal. Fehler werden in der Runde wiederholt. Sets werden mit synchronisiert und im Backup gesichert; das freie Üben verändert den Wiederholungsplan nicht.
@@ -40,7 +40,7 @@ Das bisherige **Formelblatt & Lernprofil** bleibt mit wa, ga, no, ni, o, de, ka 
 
 Streak, Aktivitäts-Heatmap, Sprachausgabe (japanische Systemstimme), Dark Mode, offline nutzbar, Sync per GitHub Gist (inkl. Wortschatz und Lesefortschritt), Backup als JSON.
 
-Tastatur (Mac): im Quiz `1`–`4` = Antwort, Leertaste = weiter, `R` = vorlesen. Legacy: Leertaste = aufdecken / „Gut“, `1`–`4` = bewerten, `Z` = rückgängig.
+Im Wörtertest wechselst du mit `Enter` von der Lesung zur Bedeutung, prüfst die Antwort und gehst zur nächsten Aufgabe. `R` liest die aufgelöste Vokabel vor. Bei Wissensfragen wählt `1`–`4` die Antwort. Bei Legacy-Karteikarten deckt die Leertaste die Antwort auf oder bewertet mit „Gut“, `1`–`4` bewertet und `Z` macht die letzte Bewertung rückgängig.
 
 Weitere Geschichten können später als Dateien in `data/stories/` ergänzt und in `data/stories.js` eingebunden werden. Der automatische Geschichten-Generator ist noch nicht implementiert.
 

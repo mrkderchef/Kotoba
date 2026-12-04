@@ -1,5 +1,5 @@
 // Offline-Unterstützung: Netzwerk zuerst (immer aktuell), bei Funkloch aus dem Cache.
-const CACHE = 'kotoba-v11';
+const CACHE = 'kotoba-v12';
 const CORE = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const CORE = [
   './js/sync.js',
   './js/ui.js',
   './js/word-parts.js',
+  './js/word-quiz.js',
   './js/views/home.js',
   './js/views/grammar.js',
   './js/views/grammar-lessons.js',

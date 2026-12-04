@@ -2,14 +2,15 @@
 import { state, local, saveLocal, save, bump, today, streak, saveWordSet, deleteWordSet } from '../store.js';
 import { schedule } from '../srs.js';
 import { STATUS_LABEL } from '../cards.js';
-import { speak, canSpeak } from '../speech.js';
+import { speak } from '../speech.js';
 import { hasKanji } from '../romaji.js';
 import { wordPartsHtml } from '../word-parts.js';
+import { renderWordAnswer, wordSolutionHtml } from '../word-quiz.js';
 import { lessonsForStory } from '../grammar-lessons.js';
 import { sentencePool } from '../sentences.js';
 import {
   allStories, storyById, storyWords, parseStory, renderInline, jpKana, jpRomaji, wordInfo, wordCard, wordId, wordStatus,
-  helpLevel, wordPool, knownWords, dueWords, contexts, isRead, markRead, nextStory, progress, wordSetChapters, wordSetWords,
+  wordPool, knownWords, dueWords, contexts, isRead, markRead, nextStory, progress, wordSetChapters, wordSetWords,
 } from '../stories.js';
 import { greeting, heatmap } from './home.js';
 import { header, esc, $, go, toast, bar, shuffle, speakBtn } from '../ui.js';
@@ -17,25 +18,12 @@ import { header, esc, $, go, toast, bar, shuffle, speakBtn } from '../ui.js';
 const newCount = s => storyWords(s).filter(w => !wordCard(w)).length;
 
 // ---------- Bausteine ----------
-function bigWord(x, reading = true) {
-  return hasKanji(x.w) && reading ? `<ruby>${esc(x.w)}<rt>${esc(x.k)}</rt></ruby>` : esc(x.w);
+function bigWord(x) {
+  return hasKanji(x.w) ? `<ruby>${esc(x.w)}<rt>${esc(x.k)}</rt></ruby>` : esc(x.w);
 }
 
-function wordCardHtml(x) {
-  return `<div class="wc">
-    <span class="wc-e">${x.e}</span>
-    <div class="wc-main">
-      <div class="wc-jp jp">${esc(x.w)}${x.w !== x.k ? ` <span class="wc-k">${esc(x.k)}</span>` : ''}</div>
-      ${state.settings.showRomaji ? `<div class="ro">${esc(x.ro)}</div>` : ''}
-      <div class="wc-de">${esc(x.de)}</div>
-      ${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}
-    </div>
-    ${speakBtn(x.k)}
-  </div>${wordPartsHtml(x, { collapsible: true })}`;
-}
-
-function ctxHtml(c, w, blank = false) {
-  const body = renderInline(c.src, { target: w, noGloss: true, jp: c.jp, blank: blank ? w : null });
+function ctxHtml(c, w) {
+  const body = renderInline(c.src, { target: w, noGloss: true, jp: c.jp });
   return `<div class="ctx">
     <div class="ctx-src${c.jp ? ' jp' : ''}">${body}</div>
     ${c.jp && c.de ? `<div class="ctx-de">${esc(c.de)}</div>` : ''}
@@ -91,92 +79,62 @@ function dueLabel(d) {
 }
 
 // ---------- Quiz (nach dem Lesen und in der Wiederholung) ----------
-function pickMode(w) {
-  const c = wordCard(w);
-  if (!c || c.i < 1) return 'meaning';
-  const modes = ['meaning', 'japanese'];
-  if (canSpeak() && c.i >= 3) modes.push('audio');
-  return modes[Math.floor(Math.random() * modes.length)];
-}
-
-function distractors(w, field) {
-  const p = wordPool();
-  const x = p.get(w);
-  const known = new Set(knownWords());
-  const cands = shuffle([...p.values()].filter(y => y.w !== w && y[field] !== x[field]))
-    .sort((a, b) => known.has(b.w) - known.has(a.w));
-  const out = [];
-  for (const y of cands) {
-    if (out.length >= 3) break;
-    if (!out.some(o => o[field] === y[field])) out.push(y);
-  }
-  return out;
-}
-
 export function wordQuestion(w, story) {
   const cs = contexts(w);
   const ctx = cs.find(c => c.story === story) || cs[Math.floor(Math.random() * cs.length)];
-  return { kind: 'word', w, mode: pickMode(w), ctx };
+  return { kind: 'word', w, ctx };
 }
 
-// questions: { kind: 'word', w, mode, ctx } | { kind: 'fact', q, a, x }
+// questions: { kind: 'word', w, ctx } | { kind: 'fact', q, a, x }
 // cram: üben ohne Einfluss auf den Zeitplan
 function runQuiz(host, questions, { onDone, cram = false }) {
   const queue = [...questions];
   const first = new Map(); // Wort -> beim ersten Versuch gewusst?
   let factsRight = 0, facts = 0, answered = 0;
-  let cur = null, opts = [], done = false, hinted = false;
+  let cur = null, opts = [], done = false;
 
   host.innerHTML = `
     <div class="qz">
       <div class="qz-top">${bar(0)}<span class="qz-left"></span></div>
       <div class="qz-card card"></div>
     </div>
-    <div class="answer-bar" hidden><button class="btn primary big qz-next">Weiter <small>Leertaste</small></button></div>`;
+    <div class="answer-bar" hidden><button class="btn primary big qz-next" type="button">Weiter <small>Enter</small></button></div>`;
   const card = $('.qz-card', host), nextBar = $('.answer-bar', host), progressEl = $('.bar span', host), left = $('.qz-left', host);
+  const nextButton = $('.qz-next', host);
 
   function show() {
     cur = queue.shift();
     if (!cur) { document.removeEventListener('keydown', onKey); return onDone({ first, facts, factsRight }); }
-    done = false; hinted = false;
+    done = false;
     nextBar.hidden = true;
+    window.scrollTo(0, 0);
     progressEl.style.width = `${Math.round(answered / (answered + queue.length + 1) * 100)}%`;
     left.textContent = `${queue.length + 1}`;
 
-    let prompt = '';
     if (cur.kind === 'fact') {
-      opts = shuffle([cur.a, ...cur.x]).map(t => ({ t, ok: t === cur.a }));
-      prompt = `<div class="f-label">🧠 Wissensfrage</div><div class="q-fact">${esc(cur.q)}</div>`;
+      opts = shuffle([cur.a, ...cur.x]);
+      card.innerHTML = `<div class="f-label">🧠 Wissensfrage</div><div class="q-fact">${esc(cur.q)}</div>
+        <div class="opts">${opts.map((option, i) => `<button class="opt" data-i="${i}"><small>${i + 1}</small>${esc(option)}</button>`).join('')}</div>
+        <div class="q-fb" aria-live="polite"></div>`;
     } else {
-      const x = wordInfo(cur.w);
-      const reading = helpLevel(cur.w) !== 'plain';
-      if (cur.mode === 'japanese') {
-        opts = shuffle([x, ...distractors(cur.w, 'w')]).map(y => ({ html: `<span class="jp">${esc(y.w)}</span>${reading && y.w !== y.k ? `<small class="jp">${esc(y.k)}</small>` : ''}`, ok: y.w === x.w }));
-        prompt = `<div class="f-label">Wie heißt das auf Japanisch?</div><div class="q-de">${x.e} ${esc(x.de)}</div>`;
-      } else {
-        opts = shuffle([x, ...distractors(cur.w, 'de')]).map(y => ({ t: y.de, ok: y.w === x.w }));
-        prompt = cur.mode === 'audio'
-          ? `<div class="f-label">👂 Was hörst du?</div>${speakBtn(x.k, 'big huge')}`
-          : `<div class="f-label">Was bedeutet das?</div><div class="q-jp jp">${bigWord(x, reading)}</div>`;
-      }
-      if (cur.ctx) prompt += `<button class="btn small ghost q-hintbtn">💡 Satz aus der Geschichte</button><div class="q-hint" hidden>${ctxHtml(cur.ctx, cur.w, cur.mode !== 'meaning')}</div>`;
+      card.innerHTML = '<div class="q-word"></div><div class="q-fb" aria-live="polite"></div>';
+      renderWordAnswer($('.q-word', card), wordInfo(cur.w), recordAnswer);
     }
-    card.innerHTML = `${prompt}
-      <div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><small>${i + 1}</small>${o.html || esc(o.t)}</button>`).join('')}</div>
-      <div class="q-fb"></div>`;
-    if (cur.mode === 'audio') speak(wordInfo(cur.w).k);
   }
 
-  function answer(i) {
-    if (done || !opts[i]) return;
-    done = true;
-    answered++;
-    const ok = opts[i].ok;
+  function answerFact(i) {
+    if (done || cur?.kind !== 'fact' || !opts[i]) return;
     card.querySelectorAll('.opt').forEach((b, j) => {
       b.disabled = true;
-      if (opts[j].ok) b.classList.add('right');
+      if (opts[j] === cur.a) b.classList.add('right');
       else if (j === i) b.classList.add('wrong');
     });
+    recordAnswer(opts[i] === cur.a);
+  }
+
+  function recordAnswer(ok) {
+    done = true;
+    answered++;
     const fb = $('.q-fb', card);
     if (cur.kind === 'fact') {
       facts++;
@@ -188,33 +146,31 @@ function runQuiz(host, questions, { onDone, cram = false }) {
       if (!first.has(cur.w)) first.set(cur.w, ok);
       if (cram) bump('x');
       else {
-        state.srs[wordId(cur.w)] = schedule(wordId(cur.w), ok ? (hinted ? 2 : 3) : 1);
+        state.srs[wordId(cur.w)] = schedule(wordId(cur.w), ok ? 3 : 1);
         bump('r');
       }
-      if (!ok) queue.splice(Math.min(3, queue.length), 0, { ...cur, mode: 'meaning' });
-      $('.q-hintbtn', card)?.remove();
-      $('.q-hint', card)?.remove();
+      if (!ok) queue.splice(Math.min(3, queue.length), 0, cur);
       fb.innerHTML = `<div class="fb-head ${ok ? 'ok' : 'bad'}">${ok ? '✓ Richtig!' : '✗ Nicht ganz – kommt gleich nochmal'}</div>
-        ${wordCardHtml(x)}${cur.ctx ? ctxHtml(cur.ctx, cur.w) : ''}`;
+        ${wordSolutionHtml(x)}${cur.ctx ? ctxHtml(cur.ctx, cur.w) : ''}`;
       if (state.settings.autoSpeak) speak(x.k);
     }
     save();
     nextBar.hidden = false;
+    nextButton.focus({ preventScroll: true });
   }
 
   card.addEventListener('click', e => {
     if (e.target.closest('[data-speak]')) return;
     const o = e.target.closest('.opt');
-    if (o) return answer(+o.dataset.i);
-    if (e.target.closest('.q-hintbtn')) { hinted = true; $('.q-hint', card).hidden = false; e.target.closest('.q-hintbtn').remove(); }
+    if (o) answerFact(+o.dataset.i);
   });
-  $('.qz-next', host).onclick = show;
+  nextButton.onclick = show;
   const onKey = e => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if ((e.key === ' ' || e.key === 'Enter') && e.target.closest?.('summary')) return;
-    if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
-    else if ((e.key === ' ' || e.key === 'Enter') && done) { e.preventDefault(); show(); }
-    else if (e.key === 'r' && cur?.kind === 'word') speak(wordInfo(cur.w).k);
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.repeat) return;
+    if (e.target.closest?.('input, textarea')) return;
+    if (/^[1-4]$/.test(e.key)) answerFact(+e.key - 1);
+    else if ((e.key === ' ' || e.key === 'Enter') && done && !e.target.closest?.('button, summary, a')) { e.preventDefault(); show(); }
+    else if (e.key === 'r' && done && cur?.kind === 'word') speak(wordInfo(cur.w).k);
   };
   document.addEventListener('keydown', onKey);
   show();
@@ -421,7 +377,7 @@ export function renderPractice(root, _, q) {
       <h2>${isSet ? 'Keine Kapitel ausgewählt' : 'Gerade nichts fällig'}</h2>
       <p class="muted">${isSet ? 'Wähle mindestens ein Kapitel für dein Übungsset aus.' : known ? 'Alle Wörter sind für heute erledigt.' : 'Lies zuerst eine Geschichte – danach landen ihre Wörter hier.'}</p>
       <div class="row-btns col">
-        ${!isSet && known >= 4 ? '<a class="btn" href="#/practice?free=1">Trotzdem üben (ohne Wertung)</a>' : ''}
+        ${!isSet && known ? '<a class="btn" href="#/practice?free=1">Trotzdem üben (ohne Wertung)</a>' : ''}
         <a class="btn primary" href="${back}">${isSet ? 'Kapitel auswählen' : 'Zur Übersicht'}</a>
       </div></div>`;
     return;

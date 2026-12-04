@@ -8,6 +8,8 @@ import { WORDS } from '../data/words.js';
 import { VOCAB } from '../data/vocab.js';
 import { WORD_PARTS } from '../data/kanji-parts.js';
 import { wordParts, wordPartsHtml } from '../js/word-parts.js';
+import { matchesWordMeaning, matchesWordReading } from '../js/word-quiz.js';
+import { toRomaji } from '../js/romaji.js';
 import { matchesSentence, sentencePool, sentenceKey, sentenceCatalog, buildSentenceCatalog, learnedSentenceWords, sentenceStories } from '../js/sentences.js';
 import { allStories, parseStory, storyWords, wordSetChapters, wordSetWords } from '../js/stories.js';
 import { GRAMMAR_RULES, GRAMMAR_GROUPS } from '../data/grammar.js';
@@ -20,6 +22,8 @@ const root = new URL('../', import.meta.url);
 const pool = new Set(WORDS.map(w => w[0]));
 // Every shipped word must be reconstructible, with meanings for all its kanji.
 for (const [w, k, de] of [...WORDS, ...VOCAB.flatMap(c => c.words)]) {
+  assert(matchesWordReading(toRomaji(k), toRomaji(k)), `${w}: Rōmaji-Musterlösung akzeptieren`);
+  assert(matchesWordMeaning(de, de), `${w}: deutsche Musterlösung akzeptieren`);
   const parts = wordParts(w);
   assert.equal(parts.map(p => p.char).join(''), w, `${w}: Zeichenfolge vollständig und in Reihenfolge`);
   assert(parts.every(p => p.meaning && p.meaning !== 'Bedeutung noch nicht hinterlegt'), `${w}: Zeichenbedeutung fehlt`);
@@ -30,6 +34,17 @@ for (const [w, k, de] of [...WORDS, ...VOCAB.flatMap(c => c.words)]) {
     assert.equal(chunks.map(p => p[1]).join(''), k, `${w}: Bausteinlesungen ergeben die Wortlesung`);
   }
 }
+assert(matchesWordReading('ŌKII', 'ookii'), 'Rōmaji mit Makron und Großbuchstaben');
+assert(matchesWordReading('sya', 'sha'), 'Alternative Rōmaji-Umschrift');
+assert(!matchesWordReading('oki', 'ookii'), 'Falsche Vokallänge ablehnen');
+assert(!matchesWordReading('おおきい', 'ookii'), 'Rōmaji statt Kana erwarten');
+assert(!matchesWordReading('kinen', "kin'en"), 'Silbengrenze nach ん beachten');
+assert(matchesWordMeaning(' der Mensch ', 'Mensch, Person'), 'Alternative deutsche Bedeutung mit Artikel');
+assert(matchesWordMeaning('Lehrerin', 'Lehrer/in'), 'Weibliche Form der deutschen Bedeutung');
+assert(matchesWordMeaning('gross', 'groß'), 'Ersatzschreibung für ß');
+assert(matchesWordMeaning('Morgen', 'Morgen (Tageszeit)'), 'Optionaler deutscher Zusatz');
+assert(!matchesWordMeaning('hier', 'das hier'), 'Demonstrativpronomen in der Bedeutung verlangen');
+assert(!matchesWordMeaning('sehr groß', 'groß'), 'Zusätzliche Wörter bei der Bedeutung erkennen');
 assert.deepEqual(wordParts('朝ご飯').map(p => p.kind), ['Kanji', 'Hiragana', 'Kanji'], 'Frühstück hat zwei Kanji und ein Hiragana');
 assert.deepEqual(WORD_PARTS['朝ご飯'].map(p => p[0]), ['朝', 'ご飯'], 'Frühstück besteht aus Morgen und Mahlzeit');
 assert.equal(wordParts('おいしい')[0].meaning, 'Lautschrift', 'お ist nicht immer eine höfliche Vorsilbe');
