@@ -1,5 +1,5 @@
-// Offline-Unterstützung: Netzwerk zuerst (immer aktuell), bei Funkloch aus dem Cache.
-const CACHE = 'kotoba-v12';
+// Jede Version speichert ihre App-Dateien vollständig, bevor sie aktiv wird.
+const CACHE = 'kotoba-v13';
 const CORE = [
   './',
   './index.html',
@@ -53,33 +53,30 @@ const CORE = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  const requests = CORE.map(path => {
+    const url = new URL(path, self.registration.scope);
+    url.searchParams.set('release', CACHE);
+    return new Request(url, { cache: 'reload' });
+  });
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(requests)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('kotoba-v') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-function timeout(ms) {
-  return new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms));
-}
-
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const net = fetch(e.request, { cache: 'no-cache' }).then(res => {
-      if (res.ok) cache.put(e.request, res.clone());
-      return res;
-    });
+    const hit = await cache.match(e.request, { ignoreSearch: true });
+    if (hit) return hit;
     try {
-      return await Promise.race([net, timeout(3000)]);
+      return await fetch(e.request);
     } catch {
-      const hit = await cache.match(e.request, { ignoreSearch: true }) ||
-        (e.request.mode === 'navigate' ? await cache.match('./index.html') : null);
-      if (hit) return hit;
-      return net.catch(() => Response.error());
+      const index = e.request.mode === 'navigate' && await cache.match('./index.html', { ignoreSearch: true });
+      return index || Response.error();
     }
   })());
 });

@@ -64,7 +64,7 @@ Das iPhone braucht eine HTTPS-Adresse. Am einfachsten über **GitHub Pages** (ko
 
 Alternativ: Ordner per Drag & Drop auf <https://app.netlify.com/drop> ziehen (geht auch mit privatem Repo).
 
-Updates: Dateien ändern und neu hochladen – die App holt sich beim nächsten Öffnen automatisch die neue Version.
+Bei Änderungen an App-Dateien die Cache-Versionsnummer in `sw.js` erhöhen und die Dateien gemeinsam hochladen. Die App übernimmt die neue Version, sobald alle Dateien verfügbar sind.
 
 ## Als App installieren
 

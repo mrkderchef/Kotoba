@@ -18,6 +18,12 @@
 </head>
 <body>
   <div id="view"></div>
+  <main class="page" id="load-error" hidden>
+    <section class="card" role="alert">
+      <p>Kotoba konnte nicht starten. Lade die App noch einmal.</p>
+      <button class="btn primary" type="button" id="reload-app">Neu laden</button>
+    </section>
+  </main>
   <nav class="tabs" aria-label="Hauptnavigation">
     <a href="#/" data-tab="read"><span class="ti">📖</span><span>Lesen</span></a>
     <a href="#/words" data-tab="words"><span class="ti jp">語</span><span>Wörter</span></a>
@@ -25,6 +31,21 @@
     <a href="#/legacy" data-tab="legacy"><span class="ti">🗂️</span><span>Legacy</span></a>
   </nav>
   <noscript>Bitte JavaScript aktivieren.</noscript>
-  <script type="module" src="js/app.js"></script>
+  <script type="module">
+    document.getElementById('reload-app').onclick = () => location.reload();
+
+    // Updates müssen auch dann starten, wenn ein Modul der App nicht geladen wurde.
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!document.getElementById('view').firstElementChild) location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+    }
+
+    import('./js/app.js').catch(error => {
+      console.error('Kotoba konnte nicht starten', error);
+      document.getElementById('load-error').hidden = false;
+    });
+  </script>
 </body>
 </html>

@@ -103,9 +103,5 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => syncEnabled() && syncNow());
 
-// Offline-Fähigkeit
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').then(refreshPush).catch(() => {});
-}
-
 route();
+refreshPush();
